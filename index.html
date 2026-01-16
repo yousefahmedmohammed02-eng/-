@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>RunBoy 3D - يوسف احمد</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Arial', sans-serif;
+            background: #000;
+            touch-action: none;
+        }
+        
+        #gameContainer {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+        }
+        
+        .watermark {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            color: rgba(255, 255, 255, 0.95);
+            font-size: clamp(12px, 2vw, 18px);
+            font-weight: bold;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 8px 15px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        #score {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            color: white;
+            font-size: clamp(18px, 3vw, 28px);
+            font-weight: bold;
+            text-shadow: 3px 3px 6px rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.4);
+            padding: 10px 20px;
+            border-radius: 10px;
+            backdrop-filter: blur(5px);
+        }
+        
+        #mobileControls {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: none;
+            gap: 15px;
+            z-index: 1000;
+        }
+        
+        .mobileBtn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.3);
+            border: 2px solid white;
+            color: white;
+            font-size: 24px;
+            font-weight: bold;
+            cursor: pointer;
+            backdrop-filter: blur(5px);
+            transition: all 0.2s;
+            touch-action: manipulation;
+        }
+        
+        .mobileBtn:active {
+            background: rgba(255, 255, 255, 0.5);
+            transform: scale(0.95);
+        }
+        
+        #instructions {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            font-size: clamp(12px, 2vw, 16px);
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.9);
+            z-index: 1000;
+            background: rgba(0, 0, 0, 0.5);
+            padding: 12px 25px;
+            border-radius: 15px;
+            backdrop-filter: blur(5px);
+        }
+        
+        #gameOver {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(0, 0, 0, 0.95);
+            color: white;
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            display: none;
+            z-index: 2000;
+            border: 3px solid #FFD700;
+            max-width: 90vw;
+        }
+        
+        #gameOver h2 {
+            color: #FFD700;
+            margin-bottom: 25px;
+            font-size: clamp(24px, 4vw, 36px);
+        }
+        
+        #finalScore {
+            font-size: clamp(18px, 3vw, 24px);
+            color: #4CAF50;
+            margin-bottom: 20px;
+        }
+        
+        #gameOver button {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: clamp(16px, 2.5vw, 20px);
+            border-radius: 30px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: all 0.3s;
+            font-weight: bold;
+            touch-action: manipulation;
+        }
+        
+        #gameOver button:hover {
+            background: #45a049;
+            transform: scale(1.1);
+        }
+        
+        #loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: white;
+            font-size: 24px;
+            z-index: 3000;
+        }
+        
+        @media (max-width: 768px) {
+            #mobileControls {
+                display: flex;
+            }
+            #instructions {
+                display: none;
+            }
+        }
+    </style>
+<base target="_blank">
+</head>
+<body>
+    <div id="gameContainer">
+        <div class="watermark">YousefAhmed</div>
+        <div id="score">النقاط: 0</div>
+        <div id="instructions">استخدم مفتاح المسافة للقفز | الأسهم للحركة يمين/يسار</div>
+        
+        <div id="mobileControls">
+            <button class="mobileBtn" id="leftBtn">←</button>
+            <button class="mobileBtn" id="jumpBtn">⬆</button>
+            <button class="mobileBtn" id="rightBtn">→</button>
+        </div>
+        
+        <div id="gameOver">
+            <h2>انتهت اللعبة!</h2>
+            <p id="finalScore">النقاط: 0</p>
+            <button onclick="resetGame()">🔄 إعادة اللعب</button>
+        </div>
+        
+        <div id="loading">جاري التحميل...</div>
+    </div>
+
+    <script>
+        // متغيرات اللعبة
+        let gameRunning = true;
+        let score = 0;
+        let gameSpeed = 0.3;
+        let isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        
+        // إعداد Three.js مع إضاءة واقعية
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 50, 200);
+        
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(0, 15, 25);
+        
+        const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap; // ظلال ناعمة واقعية
+        renderer.toneMapping = THREE.ACESFilmicToneMapping; // توازن ألوان واقعي
+        renderer.toneMappingExposure = 1.2;
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        document.getElementById('gameContainer').appendChild(renderer.domElement);
+        
+        // إضافة إضاءة واقعية متقدمة
+        // إضاءة محيطة (Ambient)
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.4);
+        scene.add(ambientLight);
+        
+        // إضاءة نصفية (Hemisphere) لإضاءة طبيعية
+        const hemisphereLight = new THREE.HemisphereLight(0x87CEEB, 0xF0E68C, 0.6);
+        hemisphereLight.position.set(0, 50, 0);
+        scene.add(hemisphereLight);
+        
+        // إضاءة方向ية (Directional) كأشعة الشمس
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 1.0);
+        directionalLight.position.set(10, 20, 10);
+        directionalLight.castShadow = true;
+        directionalLight.shadow.camera.left = -50;
+        directionalLight.shadow.camera.right = 50;
+        directionalLight.shadow.camera.top = 50;
+        directionalLight.shadow.camera.bottom = -50;
+        directionalLight.shadow.camera.near = 0.1;
+        directionalLight.shadow.camera.far = 100;
+        directionalLight.shadow.mapSize.width = 2048;
+        directionalLight.shadow.mapSize.height = 2048;
+        directionalLight.shadow.bias = -0.0001;
+        scene.add(directionalLight);
+        
+        // اختيار التحكم المناسب للجهاز
+        let controls;
+        if (isMobile) {
+            // على الأندرويد: تحكم باللمس
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.enableZoom = false;
+            controls.enablePan = false;
+            controls.maxPolarAngle = Math.PI / 2.2;
+        } else {
+            // على الويندوز: تحكم بالماوس
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.maxPolarAngle = Math.PI / 2.2;
+        }
+        
+        // إعداد الأرضية 3D واقعية
+        const groundGeometry = new THREE.PlaneGeometry(200, 1000);
+        const groundMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xD2691E,
+            roughness: 0.8,
+            metalness: 0.1
+        });
+        const ground = new THREE.Mesh(groundGeometry, groundMaterial);
+        ground.rotation.x = -Math.PI / 2;
+        ground.position.z = -200;
+        ground.receiveShadow = true;
+        scene.add(ground);
+        
+        // خطوط السكة الحديدية
+        for (let i = 0; i < 3; i++) {
+            const trackGeometry = new THREE.PlaneGeometry(0.5, 1000);
+            const trackMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xFFD700,
+                roughness: 0.3,
+                metalness: 0.8
+            });
+            const track = new THREE.Mesh(trackGeometry, trackMaterial);
+            track.rotation.x = -Math.PI / 2;
+            track.position.set(0, 0.02, -200);
+            scene.add(track);
+        }
+        
+        // شخصية الولد السمين (كرتونية واقعية)
+        const boyGroup = new THREE.Group();
+        
+        // الجسم السمين (نصف كرة)
+        const bodyGeometry = new THREE.SphereGeometry(1.8, 32, 32, 0, Math.PI * 2, 0, Math.PI / 2);
+        const bodyMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xFF6B6B,
+            roughness: 0.4,
+            metalness: 0.1
+        });
+        const boyBody = new THREE.Mesh(bodyGeometry, bodyMaterial);
+        boyBody.position.y = 2.5;
+        boyBody.castShadow = true;
+        boyBody.receiveShadow = true;
+        boyGroup.add(boyBody);
+        
+        // الرأس (كرة)
+        const headGeometry = new THREE.SphereGeometry(1.0, 32, 32);
+        const headMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xFDBCB4,
+            roughness: 0.6,
+            metalness: 0.0
+        });
+        const boyHead = new THREE.Mesh(headGeometry, headMaterial);
+        boyHead.position.y = 4.2;
+        boyHead.castShadow = true;
+        boyHead.receiveShadow = true;
+        boyGroup.add(boyHead);
+        
+        // قبعة (مخروط)
+        const hatGeometry = new THREE.ConeGeometry(1.1, 1.0, 32);
+        const hatMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xFF0000,
+            roughness: 0.3,
+            metalness: 0.1
+        });
+        const hat = new THREE.Mesh(hatGeometry, hatMaterial);
+        hat.position.y = 5.2;
+        hat.castShadow = true;
+        boyGroup.add(hat);
+        
+        // حافة القبعة
+        const hatBrimGeometry = new THREE.CylinderGeometry(1.5, 1.5, 0.1, 32);
+        const hatBrim = new THREE.Mesh(hatBrimGeometry, hatMaterial);
+        hatBrim.position.y = 4.7;
+        hatBrim.castShadow = true;
+        boyGroup.add(hatBrim);
+        
+        // أرجل (أسطوانات)
+        const legGeometry = new THREE.CylinderGeometry(0.3, 0.3, 1.5, 32);
+        const legMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x4169E1,
+            roughness: 0.5,
+            metalness: 0.1
+        });
+        const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+        leftLeg.position.set(-0.7, 0.5, 0);
+        leftLeg.castShadow = true;
+        boyGroup.add(leftLeg);
+        
+        const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+        rightLeg.position.set(0.7, 0.5, 0);
+        rightLeg.castShadow = true;
+        boyGroup.add(rightLeg);
+        
+        // موقع الولد
+        boyGroup.position.set(0, 0, 15);
+        scene.add(boyGroup);
+        
+        // الشرطي النحيف (كرتوني واقعي)
+        const policemanGroup = new THREE.Group();
+        
+        // جسم نحيف (أسطوانة)
+        const policeBodyGeometry = new THREE.CylinderGeometry(0.5, 0.5, 3.5, 32);
+        const policeBodyMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x4169E1,
+            roughness: 0.4,
+            metalness: 0.2
+        });
+        const policeBody = new THREE.Mesh(policeBodyGeometry, policeBodyMaterial);
+        policeBody.position.y = 1.75;
+        policeBody.castShadow = true;
+        policeBody.receiveShadow = true;
+        policemanGroup.add(policeBody);
+        
+        // صدرية الشرطة
+        const vestGeometry = new THREE.BoxGeometry(1.2, 2, 0.3);
+        const vestMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x000080,
+            roughness: 0.3,
+            metalness: 0.3
+        });
+        const vest = new THREE.Mesh(vestGeometry, vestMaterial);
+        vest.position.y = 2;
+        vest.castShadow = true;
+        policemanGroup.add(vest);
+        
+        // الرأس
+        const policeHead = new THREE.Mesh(headGeometry, headMaterial);
+        policeHead.position.y = 3.8;
+        policeHead.castShadow = true;
+        policeHead.receiveShadow = true;
+        policemanGroup.add(policeHead);
+        
+        // قبعة شرطة (مخروط)
+        const policeHatGeometry = new THREE.ConeGeometry(0.9, 1.2, 32);
+        const policeHatMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0x000080,
+            roughness: 0.2,
+            metalness: 0.1
+        });
+        const policeHat = new THREE.Mesh(policeHatGeometry, policeHatMaterial);
+        policeHat.position.y = 4.8;
+        policeHat.castShadow = true;
+        policemanGroup.add(policeHat);
+        
+        // حافة قبعة الشرطة
+        const policeHatBrimGeometry = new THREE.CylinderGeometry(1.2, 1.2, 0.1, 32);
+        const policeHatBrim = new THREE.Mesh(policeHatBrimGeometry, policeHatMaterial);
+        policeHatBrim.position.y = 4.2;
+        policeHatBrim.castShadow = true;
+        policemanGroup.add(policeHatBrim);
+        
+        // صافرة
+        const whistleGeometry = new THREE.SphereGeometry(0.25, 32, 32);
+        const whistleMaterial = new THREE.MeshStandardMaterial({ 
+            color: 0xC0C0C0,
+            roughness: 0.1,
+            metalness: 0.9
+        });
+        const whistle = new THREE.Mesh(whistleGeometry, whistleMaterial);
+        whistle.position.set(0.8, 3.5, 0);
+        whistle.castShadow = true;
+        policemanGroup.add(whistle);
+        
+        // موقع الشرطي
+        policemanGroup.position.set(-5, 0, 15);
+        scene.add(policemanGroup);
+        
+        // المسارات
+        const lanes = [-6, 0, 6];
+        let currentLane = 1;
+        
+        // أنظمة اللعبة
+        const obstacles = [];
+        const coins = [];
+        
+        // إنشاء عوائق
+        function createObstacle() {
+            const laneIndex = Math.floor(Math.random() * 3);
+            const types = ['box', 'barrier', 'train'];
+            const type = types[Math.floor(Math.random() * types.length)];
+            
+            let geometry, material, mesh;
+            
+            if (type === 'box') {
+                geometry = new THREE.BoxGeometry(2, 2, 2);
+                material = new THREE.MeshStandardMaterial({ 
+                    color: 0x8B4513,
+                    roughness: 0.7,
+                    metalness: 0.1
+                });
+            } else if (type === 'barrier') {
+                geometry = new THREE.BoxGeometry(2, 3, 1);
+                material = new THREE.MeshStandardMaterial({ 
+                    color: 0xFF0000,
+                    roughness: 0.4,
+                    metalness: 0.2
+                });
+            } else {
+                geometry = new THREE.BoxGeometry(3, 4, 2);
+                material = new THREE.MeshStandardMaterial({ 
+                    color: 0x696969,
+                    roughness: 0.3,
+                    metalness: 0.5
+                });
+            }
+            
+            mesh = new THREE.Mesh(geometry, material);
+            mesh.position.set(lanes[laneIndex], 1, -50);
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+            
+            scene.add(mesh);
+            obstacles.push({
+                mesh: mesh,
+                lane: laneIndex,
+                type: type,
+                passed: false
+            });
+        }
+        
+        // إنشاء عملات
+        function createCoin() {
+            const laneIndex = Math.floor(Math.random() * 3);
+            const geometry = new THREE.CylinderGeometry(0.5, 0.5, 0.1, 32);
+            const material = new THREE.MeshStandardMaterial({ 
+                color: 0xFFD700,
+                roughness: 0.2,
+                metalness: 0.8
+            });
+            const coin = new THREE.Mesh(geometry, material);
+            
+            coin.position.set(lanes[laneIndex], 2, -50);
+            coin.rotation.x = Math.PI / 2;
+            coin.castShadow = true;
+            
+            scene.add(coin);
+            coins.push({
+                mesh: coin,
+                lane: laneIndex,
+                collected: false
+            });
+        }
+        
+        // جدران المتاهة 3D
+        const mazeWalls = [];
+        for (let i = 0; i < 3; i++) {
+            const wallGeometry = new THREE.BoxGeometry(0.5, 12, 200);
+            const wallMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x8B4513,
+                roughness: 0.9,
+                metalness: 0.0
+            });
+            const wall = new THREE.Mesh(wallGeometry, wallMaterial);
+            
+            if (i === 0) {
+                wall.position.set(-10, 6, -100);
+            } else if (i === 1) {
+                wall.position.set(0, 6, -100);
+            } else {
+                wall.position.set(10, 6, -100);
+            }
+            
+            wall.castShadow = true;
+            wall.receiveShadow = true;
+            scene.add(wall);
+            mazeWalls.push(wall);
+        }
+        
+        // إخفاء شريطة التحميل
+        document.getElementById('loading').style.display = 'none';
+        
+        // متغيرات القفز
+        let isJumping = false;
+        let jumpVelocity = 0;
+        const jumpHeight = 4;
+        
+        // حلقة اللعبة الرئيسية
+        function updateGame() {
+            if (!gameRunning) return;
+            
+            // تحديث القفز
+            if (isJumping) {
+                jumpVelocity -= 0.3;
+                boyGroup.position.y += jumpVelocity;
+                
+                if (boyGroup.position.y <= 0) {
+                    boyGroup.position.y = 0;
+                    isJumping = false;
+                    jumpVelocity = 0;
+                }
+            }
+            
+            // تحديث الشرطي
+            policemanGroup.position.z = boyGroup.position.z + 6;
+            policemanGroup.position.x = THREE.MathUtils.lerp(
+                policemanGroup.position.x,
+                lanes[currentLane] - 4,
+                0.05
+            );
+            
+            // تحديث العوائق
+            obstacles.forEach((obstacle, index) => {
+                obstacle.mesh.position.z += gameSpeed;
+                
+                if (obstacle.mesh.position.z > 50) {
+                    scene.remove(obstacle.mesh);
+                    obstacles.splice(index, 1);
+                }
+                
+                // التصادم
+                if (Math.abs(obstacle.mesh.position.x - boyGroup.position.x) < 2.5 &&
+                    Math.abs(obstacle.mesh.position.z - boyGroup.position.z) < 2.5 &&
+                    boyGroup.position.y < 2) {
+                    gameOver();
+                }
+                
+                // زيادة النقاط
+                if (!obstacle.passed && obstacle.mesh.position.z > boyGroup.position.z) {
+                    obstacle.passed = true;
+                    score += 5;
+                    updateScore();
+                }
+            });
+            
+            // تحديث العملات
+            coins.forEach((coin, index) => {
+                coin.mesh.position.z += gameSpeed;
+                coin.mesh.rotation.z += 0.15;
+                
+                if (coin.mesh.position.z > 50) {
+                    scene.remove(coin.mesh);
+                    coins.splice(index, 1);
+                }
+                
+                // جمع العملة
+                if (!coin.collected &&
+                    Math.abs(coin.mesh.position.x - boyGroup.position.x) < 2.5 &&
+                    Math.abs(coin.mesh.position.z - boyGroup.position.z) < 2.5 &&
+                    Math.abs(coin.mesh.position.y - boyGroup.position.y) < 3) {
+                    coin.collected = true;
+                    scene.remove(coin.mesh);
+                    score += 15;
+                    updateScore();
+                }
+            });
+            
+            // تحريك الأرضية
+            ground.position.z += gameSpeed;
+            if (ground.position.z > 0) {
+                ground.position.z = -200;
+            }
+            
+            // تحديث الكاميرا
+            if (controls) controls.update();
+            
+            // زيادة السرعة
+            if (score > 0 && score % 100 === 0) {
+                gameSpeed = Math.min(gameSpeed + 0.02, 0.8);
+            }
+            
+            // توليد محتوى جديد
+            if (Math.random() < 0.02) createObstacle();
+            if (Math.random() < 0.03) createCoin();
+            
+            // رندر المشهد
+            renderer.render(scene, camera);
+            requestAnimationFrame(updateGame);
+        }
+        
+        // التحكم في اللعبة
+        function jump() {
+            if (!isJumping && gameRunning) {
+                isJumping = true;
+                jumpVelocity = jumpHeight;
+            }
+        }
+        
+        function moveLeft() {
+            if (currentLane > 0 && gameRunning) {
+                currentLane--;
+                boyGroup.position.x = lanes[currentLane];
+            }
+        }
+        
+        function moveRight() {
+            if (currentLane < 2 && gameRunning) {
+                currentLane++;
+                boyGroup.position.x = lanes[currentLane];
+            }
+        }
+        
+        // تحكم الكيبورد (Windows)
+        document.addEventListener('keydown', (e) => {
+            if (!gameRunning) return;
+            
+            if (e.code === 'Space') {
+                e.preventDefault();
+                jump();
+            }
+            
+            if (e.code === 'ArrowRight') {
+                e.preventDefault();
+                moveRight();
+            }
+            
+            if (e.code === 'ArrowLeft') {
+                e.preventDefault();
+                moveLeft();
+            }
+        });
+        
+        // تحكم اللمس (Android)
+        if (isMobile) {
+            document.getElementById('jumpBtn').addEventListener('click', jump);
+            document.getElementById('leftBtn').addEventListener('click', moveLeft);
+            document.getElementById('rightBtn').addEventListener('click', moveRight);
+            
+            // دعم الإيماءات
+            let touchStartX = 0;
+            let touchStartY = 0;
+            
+            renderer.domElement.addEventListener('touchstart', (e) => {
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
+            });
+            
+            renderer.domElement.addEventListener('touchend', (e) => {
+                const touchEndX = e.changedTouches[0].clientX;
+                const touchEndY = e.changedTouches[0].clientY;
+                const deltaX = touchEndX - touchStartX;
+                const deltaY = touchEndY - touchStartY;
+                
+                if (Math.abs(deltaY) > Math.abs(deltaX) && deltaY < -50) {
+                    jump();
+                } else if (Math.abs(deltaX) > Math.abs(deltaY)) {
+                    if (deltaX > 50) moveRight();
+                    else if (deltaX < -50) moveLeft();
+                }
+            });
+        }
+        
+        // تحديث النقاط
+        function updateScore() {
+            document.getElementById('score').textContent = `النقاط: ${score}`;
+        }
+        
+        // نهاية اللعبة
+        function gameOver() {
+            gameRunning = false;
+            document.getElementById('finalScore').textContent = `النقاط: ${score}`;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+        
+        // إعادة اللعب
+        function resetGame() {
+            location.reload();
+        }
+        
+        // التعامل مع تغيير حجم النافذة
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+        
+        // بدء اللعبة
+        updateGame();
+    </script>
+</body>
+</html>
